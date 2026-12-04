@@ -381,10 +381,19 @@ To report in the background every :py:const:`~flame_hub._defaults.DEFAULT_NODE_S
 :py:class:`.NodeStatusReporter` for snapshots or :py:class:`.NodeComponentStatusReporter` for a component reporting
 itself. Both report once on start and log a failed report instead of raising it.
 
+The status itself comes from probes that your service provides, one per component, e.g. a request to a service's
+health endpoint. The SDK runs them in parallel and measures their latency. A probe that returns :any:`None` reports
+``ok``; one that raises or takes longer than
+:py:const:`~flame_hub._defaults.DEFAULT_NODE_STATUS_PROBE_TIMEOUT` seconds reports ``error`` with the reason, so one
+unreachable service does not stop the others from being reported. Return a
+:py:class:`~flame_hub.models.NodeComponentProbeResult` to report a version, a message or other details.
+
 .. code-block:: python
 
+    import httpx
+
     import flame_hub
-    from flame_hub.models import NodeComponentReport
+    from flame_hub.models import NodeComponentProbeResult
 
     core_client = flame_hub.CoreClient(
         base_url="http://localhost:3000/core/",
@@ -395,28 +404,32 @@ itself. Both report once on start and log a failed report instead of raising it.
         ),
     )
 
+
+    def probe_storage():
+        httpx.get("http://storage:8000/healthz", timeout=5).raise_for_status()
+
+
+    def probe_pod_orchestrator():
+        info = httpx.get("http://po:8000/po/healthz", timeout=5).raise_for_status().json()
+        return NodeComponentProbeResult(version=info["version"])
+
+
     # The node adapter reports every component at once.
     with flame_hub.NodeStatusReporter(
         core_client,
         "<node id>",
-        collect=lambda: [
-            NodeComponentReport(name="storage", status="ok"),
-            NodeComponentReport(name="message-broker", status="error", message="connection refused"),
-        ],
+        probes={
+            "api": lambda: None,  # the adapter itself is up while it reports
+            "storage": probe_storage,
+            "podOrchestrator": probe_pod_orchestrator,
+        },
         version="1.2.3",
     ):
         run_node()
 
     # A component reports only itself.
-    reporter = flame_hub.NodeComponentStatusReporter(
-        core_client,
-        "<node id>",
-        collect=lambda: NodeComponentReport(name="storage", status="ok", latency=1.5),
-    )
-    reporter.start()
-    ...
-    reporter.stop()
-
+    with flame_hub.NodeComponentStatusReporter(core_client, "<node id>", "storage"):
+        run_storage()
 
 Handling exceptions
 ===================

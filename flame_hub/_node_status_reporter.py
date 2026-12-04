@@ -1,15 +1,124 @@
 import logging
 import threading
+import time
 import typing as t
 import uuid
+from collections.abc import Callable, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 
 import typing_extensions as te
 
 from flame_hub._base_client import BaseKwargs
-from flame_hub._core_client import CoreClient, Node, NodeComponent, NodeComponentReport
-from flame_hub._defaults import DEFAULT_NODE_STATUS_INTERVAL
+from flame_hub._core_client import (
+    CoreBaseModel,
+    CoreClient,
+    Node,
+    NodeComponent,
+    NodeComponentName,
+    NodeComponentReport,
+    NodeComponentStatus,
+)
+from flame_hub._defaults import DEFAULT_NODE_STATUS_INTERVAL, DEFAULT_NODE_STATUS_PROBE_TIMEOUT
 
 logger = logging.getLogger(__name__)
+
+# The Hub rejects longer messages.
+_MESSAGE_MAX_LENGTH = 1024
+
+
+class NodeComponentProbeResult(CoreBaseModel):
+    """What a probe found out about a component. ``latency`` defaults to the time the probe took, in milliseconds."""
+
+    status: NodeComponentStatus = "ok"
+    version: str | None = None
+    message: str | None = None
+    latency: float | None = None
+    uptime: int | None = None
+    checks_total: int | None = None
+    checks_successful: int | None = None
+
+
+NodeComponentProbe: t.TypeAlias = Callable[[], NodeComponentProbeResult | None]
+"""Checks one component, e.g. by requesting its health endpoint. Returning :any:`None` means the component is ``ok``;
+raising an exception means it is in ``error``, with the exception as message."""
+
+
+def _truncate(message: str) -> str:
+    return message if len(message) <= _MESSAGE_MAX_LENGTH else message[: _MESSAGE_MAX_LENGTH - 3] + "..."
+
+
+class _ProbeRunner(object):
+    """Runs probes in parallel, each bounded by ``timeout`` seconds. A probe still running from an earlier call is not
+    started again, so a hanging probe occupies at most one thread."""
+
+    def __init__(self, probes: Mapping[NodeComponentName, NodeComponentProbe], timeout: float):
+        if not probes:
+            raise ValueError("'probes' must name at least one component.")
+        if timeout <= 0:
+            raise ValueError("'probe_timeout' must be greater than 0.")
+
+        self.probes = dict(probes)
+        self.timeout = timeout
+        self._executor = ThreadPoolExecutor(max_workers=len(self.probes), thread_name_prefix="node-status-probe")
+        self._in_flight: dict[NodeComponentName, Future] = {}
+
+    @staticmethod
+    def _timed(probe: NodeComponentProbe) -> tuple[NodeComponentProbeResult | None, float]:
+        started = time.perf_counter()
+        result = probe()
+        return result, (time.perf_counter() - started) * 1000
+
+    def run(self) -> list[NodeComponentReport]:
+        futures: dict[NodeComponentName, Future] = {}
+        busy: list[NodeComponentName] = []
+
+        for name, probe in self.probes.items():
+            previous = self._in_flight.get(name)
+
+            if previous is not None and not previous.done():
+                busy.append(name)
+                continue
+
+            futures[name] = self._in_flight[name] = self._executor.submit(self._timed, probe)
+
+        wait(futures.values(), timeout=self.timeout)
+
+        reports = []
+
+        for name in self.probes:
+            if name in busy:
+                reports.append(self._error(name, "The previous probe is still running."))
+                continue
+
+            future = futures[name]
+
+            if not future.done():
+                reports.append(self._error(name, f"The probe timed out after {self.timeout} seconds."))
+                continue
+
+            try:
+                result, latency = future.result()
+            except Exception as e:
+                reports.append(self._error(name, f"{type(e).__name__}: {e}"))
+                continue
+
+            fields = (result or NodeComponentProbeResult()).model_dump(by_alias=False)
+            if fields["latency"] is None:
+                fields["latency"] = latency
+            if fields["message"] is not None:
+                fields["message"] = _truncate(fields["message"])
+
+            reports.append(NodeComponentReport(name=name, **fields))
+
+        return reports
+
+    @staticmethod
+    def _error(name: NodeComponentName, message: str) -> NodeComponentReport:
+        return NodeComponentReport(name=name, status="error", message=_truncate(message))
+
+    def close(self):
+        self._executor.shutdown(wait=False, cancel_futures=True)
+
 
 ReportT = t.TypeVar("ReportT")
 
@@ -19,17 +128,18 @@ class _IntervalReporter(t.Generic[ReportT]):
     :py:meth:`stop` is called. A failed report is logged and retried on the next tick; it never raises into the host
     application."""
 
-    def __init__(self, interval: float = DEFAULT_NODE_STATUS_INTERVAL):
+    def __init__(self, probes: Mapping[NodeComponentName, NodeComponentProbe], interval: float, probe_timeout: float):
         if interval <= 0:
             raise ValueError("'interval' must be greater than 0.")
 
         self.interval = interval
+        self._probes = _ProbeRunner(probes, probe_timeout)
         # Every run owns its stop event, so a worker that outlives a timed-out stop() still ends after its report.
         self._stopped = threading.Event()
         self._thread: threading.Thread | None = None
 
     def report(self) -> ReportT:
-        """Collect and send one report. Raises on failure."""
+        """Run the probes and send one report. Raises if the Hub request fails."""
         raise NotImplementedError
 
     def report_once(self) -> ReportT | None:
@@ -61,6 +171,11 @@ class _IntervalReporter(t.Generic[ReportT]):
             self._thread.join(timeout)
             self._thread = None
 
+    def close(self):
+        """Stop reporting and release the probe threads. A closed reporter cannot be started again."""
+        self.stop()
+        self._probes.close()
+
     def _run(self, stopped: threading.Event):
         while not stopped.is_set():
             self.report_once()
@@ -71,15 +186,17 @@ class _IntervalReporter(t.Generic[ReportT]):
         return self
 
     def __exit__(self, *args):
-        self.stop()
+        self.close()
 
 
 class NodeStatusReporter(_IntervalReporter[list[NodeComponent]]):
-    """Periodically reports a status snapshot of all components of a node with
+    """Periodically probes the components of a node and reports them together as a snapshot with
     :py:meth:`.CoreClient.report_node_status`.
 
-    A snapshot replaces the node's component set, so use this reporter only where the status of every component is
-    known (e.g. in the node adapter). A component reporting only itself uses :py:class:`.NodeComponentStatusReporter`.
+    The probes are written by the application, e.g. as requests to the health endpoints of the node's services. They
+    run in parallel; a probe that raises or exceeds ``probe_timeout`` reports its component as ``error``, so the other
+    components are still reported. A snapshot replaces the node's component set, so name every component the node
+    runs. A component reporting only itself uses :py:class:`.NodeComponentStatusReporter`.
 
     Parameters
     ----------
@@ -88,12 +205,14 @@ class NodeStatusReporter(_IntervalReporter[list[NodeComponent]]):
         ``auth``.
     node_id : :py:class:`.Node` | :py:class:`~uuid.UUID` | :py:class:`str`
         The node to report for.
-    collect : :py:class:`~typing.Callable`\\[[], :py:class:`list`\\[:py:class:`.NodeComponentReport`]]
-        Called before every report and returns the current status of all components.
+    probes : :py:class:`~collections.abc.Mapping`\\[:py:type:`~flame_hub.types.NodeComponentName`, :py:type:`~flame_hub.types.NodeComponentProbe`]
+        One probe per component.
     version : :py:class:`str`, optional
         The node's deployed version.
     interval : :py:class:`float`
         Seconds between two reports, defaults to :py:const:`~flame_hub._defaults.DEFAULT_NODE_STATUS_INTERVAL`.
+    probe_timeout : :py:class:`float`
+        Seconds a probe may take, defaults to :py:const:`~flame_hub._defaults.DEFAULT_NODE_STATUS_PROBE_TIMEOUT`.
     **params : :py:obj:`~typing.Unpack` [:py:class:`.BaseKwargs`]
         Passed to every report request, e.g. ``auth``.
     """
@@ -102,20 +221,22 @@ class NodeStatusReporter(_IntervalReporter[list[NodeComponent]]):
         self,
         core_client: CoreClient,
         node_id: Node | uuid.UUID | str,
-        collect: t.Callable[[], list[NodeComponentReport]],
+        probes: Mapping[NodeComponentName, NodeComponentProbe],
         version: str | None = None,
         interval: float = DEFAULT_NODE_STATUS_INTERVAL,
+        probe_timeout: float = DEFAULT_NODE_STATUS_PROBE_TIMEOUT,
         **params: te.Unpack[BaseKwargs],
     ):
-        super().__init__(interval)
+        super().__init__(probes, interval, probe_timeout)
         self.core_client = core_client
         self.node_id = node_id
-        self.collect = collect
         self.version = version
         self.params = params
 
     def report(self) -> list[NodeComponent]:
-        return self.core_client.report_node_status(self.node_id, self.collect(), version=self.version, **self.params)
+        return self.core_client.report_node_status(
+            self.node_id, self._probes.run(), version=self.version, **self.params
+        )
 
 
 class NodeComponentStatusReporter(_IntervalReporter[NodeComponent]):
@@ -129,11 +250,14 @@ class NodeComponentStatusReporter(_IntervalReporter[NodeComponent]):
         ``auth``.
     node_id : :py:class:`.Node` | :py:class:`~uuid.UUID` | :py:class:`str`
         The node the component belongs to.
-    collect : :py:class:`~typing.Callable`\\[[], :py:class:`.NodeComponentReport`]
-        Called before every report and returns the component's current status. The report's ``name`` names the
-        component.
+    name : :py:type:`~flame_hub.types.NodeComponentName`
+        The component to report.
+    probe : :py:type:`~flame_hub.types.NodeComponentProbe`, optional
+        Checks the component. Without a probe the component reports ``ok`` while the reporter runs.
     interval : :py:class:`float`
         Seconds between two reports, defaults to :py:const:`~flame_hub._defaults.DEFAULT_NODE_STATUS_INTERVAL`.
+    probe_timeout : :py:class:`float`
+        Seconds the probe may take, defaults to :py:const:`~flame_hub._defaults.DEFAULT_NODE_STATUS_PROBE_TIMEOUT`.
     **params : :py:obj:`~typing.Unpack` [:py:class:`.BaseKwargs`]
         Passed to every report request, e.g. ``auth``.
     """
@@ -142,18 +266,20 @@ class NodeComponentStatusReporter(_IntervalReporter[NodeComponent]):
         self,
         core_client: CoreClient,
         node_id: Node | uuid.UUID | str,
-        collect: t.Callable[[], NodeComponentReport],
+        name: NodeComponentName,
+        probe: NodeComponentProbe | None = None,
         interval: float = DEFAULT_NODE_STATUS_INTERVAL,
+        probe_timeout: float = DEFAULT_NODE_STATUS_PROBE_TIMEOUT,
         **params: te.Unpack[BaseKwargs],
     ):
-        super().__init__(interval)
+        super().__init__({name: probe or (lambda: None)}, interval, probe_timeout)
         self.core_client = core_client
         self.node_id = node_id
-        self.collect = collect
+        self.name = name
         self.params = params
 
     def report(self) -> NodeComponent:
-        component = self.collect()
+        (component,) = self._probes.run()
 
         return self.core_client.report_node_component_status(
             self.node_id,

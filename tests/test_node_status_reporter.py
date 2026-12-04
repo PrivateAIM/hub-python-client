@@ -7,7 +7,7 @@ import httpx2 as httpx
 import pytest
 
 from flame_hub import CoreClient, NodeStatusReporter, NodeComponentStatusReporter
-from flame_hub.models import NodeComponentReport
+from flame_hub.models import NodeComponentProbeResult
 
 NODE_ID = str(uuid.uuid4())
 
@@ -66,31 +66,94 @@ def hub():
     return FakeHub()
 
 
-def test_snapshot_reporter_sends_version_and_components(hub):
+def test_snapshot_reporter_sends_version_and_probed_components(hub):
     reporter = NodeStatusReporter(
         hub.client(),
         NODE_ID,
-        collect=lambda: [NodeComponentReport(name="storage", status="ok", latency=1.5)],
+        probes={
+            "storage": lambda: NodeComponentProbeResult(latency=1.5, version="0.5.1"),
+            "messenger": lambda: None,
+        },
         version="1.2.3",
     )
 
     components = reporter.report()
 
     request = hub.requests[-1]
+    body = json.loads(request.content)
     assert request.method == "PUT"
     assert request.url.path == f"/core/nodes/{NODE_ID}/status"
-    assert json.loads(request.content) == {
-        "version": "1.2.3",
-        "components": [{"name": "storage", "status": "ok", "latency": 1.5}],
-    }
-    assert [(c.name, c.status) for c in components] == [("storage", "ok")]
+    assert body["version"] == "1.2.3"
+    assert body["components"][0] == {"name": "storage", "status": "ok", "latency": 1.5, "version": "0.5.1"}
+    # Without an own latency, the probe's duration is reported.
+    assert body["components"][1]["name"] == "messenger"
+    assert body["components"][1]["status"] == "ok"
+    assert body["components"][1]["latency"] >= 0
+    assert [(c.name, c.status) for c in components] == [("storage", "ok"), ("messenger", "ok")]
+    reporter.close()
+
+
+def test_raising_probe_reports_error_and_others_still_report(hub):
+    def probe_storage():
+        raise ConnectionError("connection refused")
+
+    reporter = NodeStatusReporter(hub.client(), NODE_ID, probes={"storage": probe_storage, "messenger": lambda: None})
+
+    reporter.report()
+
+    storage, messenger = json.loads(hub.requests[-1].content)["components"]
+    assert storage == {"name": "storage", "status": "error", "message": "ConnectionError: connection refused"}
+    assert messenger["status"] == "ok"
+    reporter.close()
+
+
+def test_slow_probe_times_out_and_is_not_started_twice(hub):
+    release = threading.Event()
+    starts = []
+
+    def probe_storage():
+        starts.append(1)
+        release.wait(2)
+
+    reporter = NodeStatusReporter(
+        hub.client(), NODE_ID, probes={"storage": probe_storage, "messenger": lambda: None}, probe_timeout=0.05
+    )
+
+    reporter.report()
+    storage, messenger = json.loads(hub.requests[-1].content)["components"]
+    assert storage["status"] == "error"
+    assert "timed out" in storage["message"]
+    assert messenger["status"] == "ok"
+
+    reporter.report()
+    storage, _ = json.loads(hub.requests[-1].content)["components"]
+    assert storage["status"] == "error"
+    assert "still running" in storage["message"]
+    assert len(starts) == 1
+
+    release.set()
+    reporter.close()
+
+
+def test_long_message_is_truncated(hub):
+    def probe_storage():
+        raise RuntimeError("x" * 5000)
+
+    reporter = NodeStatusReporter(hub.client(), NODE_ID, probes={"storage": probe_storage})
+
+    reporter.report()
+
+    (storage,) = json.loads(hub.requests[-1].content)["components"]
+    assert len(storage["message"]) == 1024
+    reporter.close()
 
 
 def test_component_reporter_sends_name_in_path_only(hub):
     reporter = NodeComponentStatusReporter(
         hub.client(),
         NODE_ID,
-        collect=lambda: NodeComponentReport(name="storage", status="error", message="disk full"),
+        "storage",
+        probe=lambda: NodeComponentProbeResult(status="error", message="disk full", latency=2.0),
     )
 
     component = reporter.report()
@@ -98,38 +161,33 @@ def test_component_reporter_sends_name_in_path_only(hub):
     request = hub.requests[-1]
     assert request.method == "PUT"
     assert request.url.path == f"/core/nodes/{NODE_ID}/components/storage/status"
-    assert json.loads(request.content) == {"status": "error", "message": "disk full"}
+    assert json.loads(request.content) == {"status": "error", "message": "disk full", "latency": 2.0}
     assert component.name == "storage"
     assert component.status == "error"
+    reporter.close()
+
+
+def test_component_reporter_without_probe_reports_ok(hub):
+    reporter = NodeComponentStatusReporter(hub.client(), NODE_ID, "storage")
+
+    reporter.report()
+
+    assert json.loads(hub.requests[-1].content)["status"] == "ok"
+    reporter.close()
 
 
 def test_failed_report_is_logged_not_raised(hub, caplog):
     hub.failing = True
-    reporter = NodeStatusReporter(hub.client(), NODE_ID, collect=lambda: [NodeComponentReport(name="a", status="ok")])
+    reporter = NodeStatusReporter(hub.client(), NODE_ID, probes={"storage": lambda: None})
 
     assert reporter.report_once() is None
     assert "Reporting the node status failed" in caplog.text
-
-
-def test_failing_collect_is_logged_not_raised(hub, caplog):
-    def collect():
-        raise RuntimeError("probe crashed")
-
-    reporter = NodeStatusReporter(hub.client(), NODE_ID, collect=collect)
-
-    assert reporter.report_once() is None
-    assert "probe crashed" in caplog.text
-    assert hub.requests == []
+    reporter.close()
 
 
 def test_reporter_reports_on_start_and_repeats_until_stopped(hub):
     hub.failing = True  # a failure must not end the loop
-    reporter = NodeComponentStatusReporter(
-        hub.client(),
-        NODE_ID,
-        collect=lambda: NodeComponentReport(name="storage", status="ok"),
-        interval=0.01,
-    )
+    reporter = NodeComponentStatusReporter(hub.client(), NODE_ID, "storage", interval=0.01)
 
     with reporter:
         assert reporter.running
@@ -150,40 +208,42 @@ def test_reporter_reports_on_start_and_repeats_until_stopped(hub):
 
 
 def test_start_is_idempotent(hub):
-    reporter = NodeStatusReporter(hub.client(), NODE_ID, collect=list, interval=60)
+    reporter = NodeStatusReporter(hub.client(), NODE_ID, probes={"storage": lambda: None}, interval=60)
     reporter.start()
     thread = reporter._thread
     reporter.start()
 
     assert reporter._thread is thread
-    reporter.stop()
-
-
-@pytest.mark.parametrize("interval", [0, -1])
-def test_interval_must_be_positive(hub, interval):
-    with pytest.raises(ValueError):
-        NodeStatusReporter(hub.client(), NODE_ID, collect=list, interval=interval)
+    reporter.close()
 
 
 def test_restart_after_timed_out_stop_runs_one_loop(hub):
     release = threading.Event()
     calls = []
 
-    def collect():
+    def probe():
         calls.append(threading.current_thread())
         release.wait(1)
-        return [NodeComponentReport(name="storage", status="ok")]
 
-    reporter = NodeStatusReporter(hub.client(), NODE_ID, collect=collect, interval=0.01)
+    reporter = NodeComponentStatusReporter(hub.client(), NODE_ID, "storage", probe=probe, interval=0.01)
     reporter.start()
     while not calls:
         threading.Event().wait(0.001)
-    old = calls[0]
+    loop = reporter._thread
 
     reporter.stop(timeout=0)  # the old report is still in flight
     reporter.start()
     release.set()
-    old.join(1)
+    loop.join(2)
 
-    assert not old.is_alive()
-    reporter.stop()
+    assert not loop.is_alive()
+    reporter.close()
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"interval": 0}, {"interval": -1}, {"probe_timeout": 0}, {"probes": {}}],
+)
+def test_invalid_arguments(hub, kwargs):
+    with pytest.raises(ValueError):
+        NodeStatusReporter(hub.client(), NODE_ID, **({"probes": {"storage": lambda: None}} | kwargs))
