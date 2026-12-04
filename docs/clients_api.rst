@@ -18,3 +18,11 @@ Clients
 .. autoclass:: flame_hub.StorageClient
     :members:
     :undoc-members:
+
+.. autoclass:: flame_hub.NodeStatusReporter
+    :members:
+    :inherited-members:
+
+.. autoclass:: flame_hub.NodeComponentStatusReporter
+    :members:
+    :inherited-members:

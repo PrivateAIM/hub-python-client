@@ -107,6 +107,7 @@ Overview of implemented resources
     * registries
     * registry projects
     * nodes
+    * node components
     * master image groups
     * master images
     * projects
@@ -365,6 +366,70 @@ token as a string.
 
 If :py:obj:`None` is passed to ``auth``, then the request is sent without any authentication.
 
+
+Reporting node status
+=====================
+
+A node reports the health of its components to the Hub. Only the node's own client may report, so authenticate with the
+node's client credentials. The Hub marks a node offline after five minutes without a report.
+
+:py:meth:`.CoreClient.report_node_status` sends a snapshot of all components and replaces the node's component set,
+while :py:meth:`.CoreClient.report_node_component_status` updates a single component and leaves the others untouched.
+Read the reported state with :py:meth:`.CoreClient.find_node_components`.
+
+To report in the background every :py:const:`~flame_hub._defaults.DEFAULT_NODE_STATUS_INTERVAL` seconds, use
+:py:class:`.NodeStatusReporter` for snapshots or :py:class:`.NodeComponentStatusReporter` for a component reporting
+itself. Both report once on start and log a failed report instead of raising it.
+
+The status itself comes from probes that your service provides, one per component, e.g. a request to a service's
+health endpoint. The SDK runs them in parallel and measures their latency. A probe that returns :any:`None` reports
+``ok``; one that raises or takes longer than
+:py:const:`~flame_hub._defaults.DEFAULT_NODE_STATUS_PROBE_TIMEOUT` seconds reports ``error`` with the reason, so one
+unreachable service does not stop the others from being reported. Return a
+:py:class:`~flame_hub.models.NodeComponentProbeResult` to report a version, a message or other details.
+
+.. code-block:: python
+
+    import httpx
+
+    import flame_hub
+    from flame_hub.models import NodeComponentProbeResult
+
+    core_client = flame_hub.CoreClient(
+        base_url="http://localhost:3000/core/",
+        auth=flame_hub.auth.ClientAuth(
+            client_id="<node client id>",
+            client_secret="<node client secret>",
+            base_url="http://localhost:3000/auth/",
+        ),
+    )
+
+
+    def probe_storage():
+        httpx.get("http://storage:8000/healthz", timeout=5).raise_for_status()
+
+
+    def probe_pod_orchestrator():
+        info = httpx.get("http://po:8000/po/healthz", timeout=5).raise_for_status().json()
+        return NodeComponentProbeResult(version=info["version"])
+
+
+    # The node adapter reports every component at once.
+    with flame_hub.NodeStatusReporter(
+        core_client,
+        "<node id>",
+        probes={
+            "api": lambda: None,  # the adapter itself is up while it reports
+            "storage": probe_storage,
+            "podOrchestrator": probe_pod_orchestrator,
+        },
+        version="1.2.3",
+    ):
+        run_node()
+
+    # A component reports only itself.
+    with flame_hub.NodeComponentStatusReporter(core_client, "<node id>", "storage"):
+        run_storage()
 
 Handling exceptions
 ===================

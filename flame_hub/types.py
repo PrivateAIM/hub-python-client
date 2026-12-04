@@ -6,6 +6,9 @@ __all__ = [
     "FindAllKwargs",
     "GetKwargs",
     "NodeType",
+    "NodeComponentStatus",
+    "NodeComponentName",
+    "NodeComponentProbe",
     "RegistryCommand",
     "IncludeParams",
     "FieldParams",
@@ -48,6 +51,8 @@ from ._base_client import (
 )
 from ._core_client import (
     NodeType,
+    NodeComponentStatus,
+    NodeComponentName,
     RegistryCommand,
     RegistryProjectType,
     MasterImageCommandArgument,
@@ -59,4 +64,5 @@ from ._core_client import (
     ProcessStatus,
     LogChannel,
 )
+from ._node_status_reporter import NodeComponentProbe
 from ._storage_client import ReadableBinary, UploadFile
