@@ -107,6 +107,7 @@ Overview of implemented resources
     * registries
     * registry projects
     * nodes
+    * node components
     * master image groups
     * master images
     * projects

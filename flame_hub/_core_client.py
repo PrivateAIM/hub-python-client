@@ -113,6 +113,7 @@ class Node(CreateNode):
     registry_project_id: uuid.UUID | None
     registry_project: t.Annotated[RegistryProject | None, IsIncludable] = None
     client_id: uuid.UUID | None
+    version: str | None
     created_at: datetime
     updated_at: datetime
 
@@ -131,6 +132,47 @@ class NodeRegistryCredentials(CoreBaseModel):
     external_name: str
     account_name: str | None
     account_secret: str | None
+
+
+NodeComponentStatus = t.Literal["ok", "error", "disabled"]
+
+
+class NodeComponentReport(CoreBaseModel):
+    """Status report of a single node component. Omitted (:any:`None`) counters and ``version`` keep the value stored
+    on the Hub, an omitted ``message`` clears it."""
+
+    name: str
+    status: NodeComponentStatus
+    version: str | None = None
+    message: str | None = None
+    latency: float | None = None
+    uptime: int | None = None
+    checks_total: int | None = None
+    checks_successful: int | None = None
+
+
+class NodeComponentsReport(CoreBaseModel):
+    """Status snapshot of all components of a node. ``version`` is the node's deployed version."""
+
+    version: str | None = None
+    components: list[NodeComponentReport]
+
+
+class NodeComponent(CoreBaseModel):
+    id: uuid.UUID
+    node_id: uuid.UUID
+    node: t.Annotated[Node | None, IsIncludable] = None
+    name: str
+    version: str | None
+    status: NodeComponentStatus
+    message: str | None
+    latency: float | None
+    uptime: int | None
+    checks_total: int | None
+    checks_successful: int | None
+    reported_at: datetime
+    created_at: datetime
+    updated_at: datetime
 
 
 class ClientCredentials(CoreBaseModel):
@@ -588,6 +630,78 @@ class CoreClient(BaseClient):
             expected_code=httpx.codes.OK.value,
             **params,
         )
+
+    def report_node_status(
+        self,
+        node_id: Node | uuid.UUID | str,
+        components: list[NodeComponentReport],
+        version: str | None = None,
+        **params: te.Unpack[BaseKwargs],
+    ) -> list[NodeComponent]:
+        """Report a status snapshot of all components of a node. The snapshot replaces the node's component set, so
+        components missing from ``components`` are removed. ``version`` sets the node's deployed version. Only the
+        node's own client is allowed to report."""
+
+        r = self._request(
+            "PUT",
+            "nodes",
+            node_id,
+            "status",
+            expected_code=httpx.codes.OK.value,
+            json=NodeComponentsReport(version=version, components=components).model_dump(
+                mode="json", exclude_none=True
+            ),
+            **params,
+        )
+
+        return [NodeComponent(**component) for component in r.json()["data"]]
+
+    def report_node_component_status(
+        self,
+        node_id: Node | uuid.UUID | str,
+        name: str,
+        status: NodeComponentStatus,
+        version: str | None = None,
+        message: str | None = None,
+        latency: float | None = None,
+        uptime: int | None = None,
+        checks_total: int | None = None,
+        checks_successful: int | None = None,
+        **params: te.Unpack[BaseKwargs],
+    ) -> NodeComponent:
+        """Report the status of a single node component without touching the node's other components. Only the
+        node's own client is allowed to report."""
+
+        report = NodeComponentReport(
+            name=name,
+            status=status,
+            version=version,
+            message=message,
+            latency=latency,
+            uptime=uptime,
+            checks_total=checks_total,
+            checks_successful=checks_successful,
+        )
+        r = self._request(
+            "PUT",
+            "nodes",
+            node_id,
+            "components",
+            name,
+            "status",
+            expected_code=httpx.codes.OK.value,
+            # The component name is taken from the path.
+            json=report.model_dump(mode="json", exclude_none=True, exclude={"name"}),
+            **params,
+        )
+
+        return NodeComponent(**r.json()["data"])
+
+    def get_node_components(self, **params: te.Unpack[GetKwargs]) -> ResourceListResult[NodeComponent]:
+        return self._get_all_resources(NodeComponent, "node-components", **params)
+
+    def find_node_components(self, **params: te.Unpack[FindAllKwargs]) -> ResourceListResult[NodeComponent]:
+        return self._find_all_resources(NodeComponent, "node-components", **params)
 
     def get_master_image_groups(self, **params: te.Unpack[GetKwargs]) -> ResourceListResult[MasterImageGroup]:
         return self._get_all_resources(MasterImageGroup, "master-image-groups", **params)
