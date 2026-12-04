@@ -24,6 +24,7 @@ class _IntervalReporter(t.Generic[ReportT]):
             raise ValueError("'interval' must be greater than 0.")
 
         self.interval = interval
+        # Every run owns its stop event, so a worker that outlives a timed-out stop() still ends after its report.
         self._stopped = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -48,8 +49,8 @@ class _IntervalReporter(t.Generic[ReportT]):
         if self.running:
             return
 
-        self._stopped.clear()
-        self._thread = threading.Thread(target=self._run, name=type(self).__name__, daemon=True)
+        self._stopped = threading.Event()
+        self._thread = threading.Thread(target=self._run, args=(self._stopped,), name=type(self).__name__, daemon=True)
         self._thread.start()
 
     def stop(self, timeout: float | None = None):
@@ -60,10 +61,10 @@ class _IntervalReporter(t.Generic[ReportT]):
             self._thread.join(timeout)
             self._thread = None
 
-    def _run(self):
-        while not self._stopped.is_set():
+    def _run(self, stopped: threading.Event):
+        while not stopped.is_set():
             self.report_once()
-            self._stopped.wait(self.interval)
+            stopped.wait(self.interval)
 
     def __enter__(self) -> te.Self:
         self.start()

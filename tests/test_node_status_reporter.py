@@ -163,3 +163,27 @@ def test_start_is_idempotent(hub):
 def test_interval_must_be_positive(hub, interval):
     with pytest.raises(ValueError):
         NodeStatusReporter(hub.client(), NODE_ID, collect=list, interval=interval)
+
+
+def test_restart_after_timed_out_stop_runs_one_loop(hub):
+    release = threading.Event()
+    calls = []
+
+    def collect():
+        calls.append(threading.current_thread())
+        release.wait(1)
+        return [NodeComponentReport(name="storage", status="ok")]
+
+    reporter = NodeStatusReporter(hub.client(), NODE_ID, collect=collect, interval=0.01)
+    reporter.start()
+    while not calls:
+        threading.Event().wait(0.001)
+    old = calls[0]
+
+    reporter.stop(timeout=0)  # the old report is still in flight
+    reporter.start()
+    release.set()
+    old.join(1)
+
+    assert not old.is_alive()
+    reporter.stop()
