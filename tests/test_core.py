@@ -382,13 +382,13 @@ def test_report_node_status(core_client, node, node_client_auth):
         node,
         [
             NodeComponentReport(name="storage", status="ok", latency=1.5, checks_total=4, checks_successful=3),
-            NodeComponentReport(name="message-broker", status="error", message="connection refused"),
+            NodeComponentReport(name="messenger", status="error", message="connection refused"),
         ],
         version=version,
         auth=node_client_auth,
     )
 
-    assert {c.name: c.status for c in components} == {"storage": "ok", "message-broker": "error"}
+    assert {c.name: c.status for c in components} == {"storage": "ok", "messenger": "error"}
     assert all(c.node_id == node.id for c in components)
 
     node_get = core_client.get_node(node.id)
