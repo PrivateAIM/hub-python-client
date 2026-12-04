@@ -135,13 +135,14 @@ class NodeRegistryCredentials(CoreBaseModel):
 
 
 NodeComponentStatus = t.Literal["ok", "error", "disabled"]
+NodeComponentName = t.Literal["api", "ui", "podOrchestrator", "storage", "messenger", "kong", "idp", "victoriaLogs"]
 
 
 class NodeComponentReport(CoreBaseModel):
     """Status report of a single node component. Omitted (:any:`None`) counters and ``version`` keep the value stored
     on the Hub, an omitted ``message`` clears it."""
 
-    name: str
+    name: NodeComponentName
     status: NodeComponentStatus
     version: str | None = None
     message: str | None = None
@@ -659,7 +660,7 @@ class CoreClient(BaseClient):
     def report_node_component_status(
         self,
         node_id: Node | uuid.UUID | str,
-        name: str,
+        name: NodeComponentName,
         status: NodeComponentStatus,
         version: str | None = None,
         message: str | None = None,
