@@ -6,6 +6,7 @@ __all__ = [
     "FindAllKwargs",
     "GetKwargs",
     "NodeType",
+    "NodeComponentStatus",
     "RegistryCommand",
     "IncludeParams",
     "FieldParams",
@@ -48,6 +49,7 @@ from ._base_client import (
 )
 from ._core_client import (
     NodeType,
+    NodeComponentStatus,
     RegistryCommand,
     RegistryProjectType,
     MasterImageCommandArgument,

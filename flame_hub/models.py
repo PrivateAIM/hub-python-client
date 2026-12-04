@@ -75,6 +75,9 @@ __all__ = [
     "StorageCapability",
     "StorageCapabilityToken",
     "StorageCapabilityTokenRequest",
+    "NodeComponent",
+    "NodeComponentReport",
+    "NodeComponentsReport",
 ]
 
 from ._core_client import (
@@ -118,6 +121,9 @@ from ._core_client import (
     StorageCapability,
     StorageCapabilityToken,
     StorageCapabilityTokenRequest,
+    NodeComponent,
+    NodeComponentReport,
+    NodeComponentsReport,
 )
 from ._storage_client import CreateBucket, Bucket, BucketFile, StorageBaseModel
 from ._base_client import (
