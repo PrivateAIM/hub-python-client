@@ -367,6 +367,57 @@ token as a string.
 If :py:obj:`None` is passed to ``auth``, then the request is sent without any authentication.
 
 
+Reporting node status
+=====================
+
+A node reports the health of its components to the Hub. Only the node's own client may report, so authenticate with the
+node's client credentials. The Hub marks a node offline after five minutes without a report.
+
+:py:meth:`.CoreClient.report_node_status` sends a snapshot of all components and replaces the node's component set,
+while :py:meth:`.CoreClient.report_node_component_status` updates a single component and leaves the others untouched.
+Read the reported state with :py:meth:`.CoreClient.find_node_components`.
+
+To report in the background every :py:const:`~flame_hub._defaults.DEFAULT_NODE_STATUS_INTERVAL` seconds, use
+:py:class:`.NodeStatusReporter` for snapshots or :py:class:`.NodeComponentStatusReporter` for a component reporting
+itself. Both report once on start and log a failed report instead of raising it.
+
+.. code-block:: python
+
+    import flame_hub
+    from flame_hub.models import NodeComponentReport
+
+    core_client = flame_hub.CoreClient(
+        base_url="http://localhost:3000/core/",
+        auth=flame_hub.auth.ClientAuth(
+            client_id="<node client id>",
+            client_secret="<node client secret>",
+            base_url="http://localhost:3000/auth/",
+        ),
+    )
+
+    # The node adapter reports every component at once.
+    with flame_hub.NodeStatusReporter(
+        core_client,
+        "<node id>",
+        collect=lambda: [
+            NodeComponentReport(name="storage", status="ok"),
+            NodeComponentReport(name="message-broker", status="error", message="connection refused"),
+        ],
+        version="1.2.3",
+    ):
+        run_node()
+
+    # A component reports only itself.
+    reporter = flame_hub.NodeComponentStatusReporter(
+        core_client,
+        "<node id>",
+        collect=lambda: NodeComponentReport(name="storage", status="ok", latency=1.5),
+    )
+    reporter.start()
+    ...
+    reporter.stop()
+
+
 Handling exceptions
 ===================
 
