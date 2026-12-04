@@ -4,7 +4,6 @@ import time
 import typing as t
 import uuid
 from collections.abc import Callable, Mapping
-from concurrent.futures import Future, ThreadPoolExecutor, wait
 
 import typing_extensions as te
 
@@ -47,9 +46,33 @@ def _truncate(message: str) -> str:
     return message if len(message) <= _MESSAGE_MAX_LENGTH else message[: _MESSAGE_MAX_LENGTH - 3] + "..."
 
 
+class _ProbeCall(object):
+    """One probe call on its own daemon thread. A probe cannot be cancelled, and a daemon thread is not joined at
+    interpreter exit, so a probe that never returns does not keep the host process alive."""
+
+    def __init__(self, name: NodeComponentName, probe: NodeComponentProbe):
+        self.result: NodeComponentProbeResult | None = None
+        self.error: Exception | None = None
+        self.latency = 0.0
+        self.done = threading.Event()
+
+        threading.Thread(target=self._run, args=(probe,), name=f"node-status-probe-{name}", daemon=True).start()
+
+    def _run(self, probe: NodeComponentProbe):
+        started = time.perf_counter()
+
+        try:
+            self.result = probe()
+        except Exception as e:
+            self.error = e
+        finally:
+            self.latency = (time.perf_counter() - started) * 1000
+            self.done.set()
+
+
 class _ProbeRunner(object):
-    """Runs probes in parallel, each bounded by ``timeout`` seconds. A probe still running from an earlier call is not
-    started again, so a hanging probe occupies at most one thread."""
+    """Runs probes in parallel, together bounded by ``timeout`` seconds. A probe still running from an earlier call is
+    not started again, so a hanging probe occupies at most one thread."""
 
     def __init__(self, probes: Mapping[NodeComponentName, NodeComponentProbe], timeout: float):
         if not probes:
@@ -59,29 +82,24 @@ class _ProbeRunner(object):
 
         self.probes = dict(probes)
         self.timeout = timeout
-        self._executor = ThreadPoolExecutor(max_workers=len(self.probes), thread_name_prefix="node-status-probe")
-        self._in_flight: dict[NodeComponentName, Future] = {}
-
-    @staticmethod
-    def _timed(probe: NodeComponentProbe) -> tuple[NodeComponentProbeResult | None, float]:
-        started = time.perf_counter()
-        result = probe()
-        return result, (time.perf_counter() - started) * 1000
+        self._in_flight: dict[NodeComponentName, _ProbeCall] = {}
 
     def run(self) -> list[NodeComponentReport]:
-        futures: dict[NodeComponentName, Future] = {}
+        calls: dict[NodeComponentName, _ProbeCall] = {}
         busy: list[NodeComponentName] = []
 
         for name, probe in self.probes.items():
             previous = self._in_flight.get(name)
 
-            if previous is not None and not previous.done():
+            if previous is not None and not previous.done.is_set():
                 busy.append(name)
                 continue
 
-            futures[name] = self._in_flight[name] = self._executor.submit(self._timed, probe)
+            calls[name] = self._in_flight[name] = _ProbeCall(name, probe)
 
-        wait(futures.values(), timeout=self.timeout)
+        deadline = time.monotonic() + self.timeout
+        for call in calls.values():
+            call.done.wait(max(0.0, deadline - time.monotonic()))
 
         reports = []
 
@@ -90,21 +108,19 @@ class _ProbeRunner(object):
                 reports.append(self._error(name, "The previous probe is still running."))
                 continue
 
-            future = futures[name]
+            call = calls[name]
 
-            if not future.done():
+            if not call.done.is_set():
                 reports.append(self._error(name, f"The probe timed out after {self.timeout} seconds."))
                 continue
 
-            try:
-                result, latency = future.result()
-            except Exception as e:
-                reports.append(self._error(name, f"{type(e).__name__}: {e}"))
+            if call.error is not None:
+                reports.append(self._error(name, f"{type(call.error).__name__}: {call.error}"))
                 continue
 
-            fields = (result or NodeComponentProbeResult()).model_dump(by_alias=False)
+            fields = (call.result or NodeComponentProbeResult()).model_dump(by_alias=False)
             if fields["latency"] is None:
-                fields["latency"] = latency
+                fields["latency"] = call.latency
             if fields["message"] is not None:
                 fields["message"] = _truncate(fields["message"])
 
@@ -115,9 +131,6 @@ class _ProbeRunner(object):
     @staticmethod
     def _error(name: NodeComponentName, message: str) -> NodeComponentReport:
         return NodeComponentReport(name=name, status="error", message=_truncate(message))
-
-    def close(self):
-        self._executor.shutdown(wait=False, cancel_futures=True)
 
 
 ReportT = t.TypeVar("ReportT")
@@ -172,9 +185,8 @@ class _IntervalReporter(t.Generic[ReportT]):
             self._thread = None
 
     def close(self):
-        """Stop reporting and release the probe threads. A closed reporter cannot be started again."""
+        """Stop reporting. A probe still running is abandoned; its daemon thread does not delay process exit."""
         self.stop()
-        self._probes.close()
 
     def _run(self, stopped: threading.Event):
         while not stopped.is_set():

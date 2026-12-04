@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -247,3 +249,27 @@ def test_restart_after_timed_out_stop_runs_one_loop(hub):
 def test_invalid_arguments(hub, kwargs):
     with pytest.raises(ValueError):
         NodeStatusReporter(hub.client(), NODE_ID, **({"probes": {"storage": lambda: None}} | kwargs))
+
+
+HUNG_PROBE_SCRIPT = """
+import threading
+import httpx2 as httpx
+from flame_hub import CoreClient, NodeStatusReporter
+
+def handle(request):
+    return httpx.Response(503, json={"message": "unavailable", "statusCode": 503, "code": "service_unavailable"})
+
+client = CoreClient(client=httpx.Client(base_url="http://hub/core/", transport=httpx.MockTransport(handle)))
+reporter = NodeStatusReporter(client, "n1", probes={"storage": threading.Event().wait}, probe_timeout=0.05)
+reporter.report_once()
+reporter.close()
+print("closed")
+"""
+
+
+def test_hung_probe_does_not_block_process_exit():
+    # A probe that never returns must not keep the interpreter alive at exit.
+    result = subprocess.run([sys.executable, "-c", HUNG_PROBE_SCRIPT], capture_output=True, text=True, timeout=30)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "closed"
