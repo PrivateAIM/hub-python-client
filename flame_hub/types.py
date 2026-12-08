@@ -8,7 +8,6 @@ __all__ = [
     "NodeType",
     "NodeComponentStatus",
     "NodeComponentName",
-    "NodeComponentProbe",
     "RegistryCommand",
     "IncludeParams",
     "FieldParams",
@@ -64,5 +63,4 @@ from ._core_client import (
     ProcessStatus,
     LogChannel,
 )
-from ._node_status_reporter import NodeComponentProbe
 from ._storage_client import ReadableBinary, UploadFile
