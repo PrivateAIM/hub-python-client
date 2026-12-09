@@ -13,7 +13,7 @@
     <link rel="shortcut icon" href="https://github.com/PrivateAIM/documentation/raw/refs/heads/master/src/public/images/icon/favicon.ico"/>
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=20623aea"></script>
+      <script src="_static/documentation_options.js?v=b21de401"></script>
       <script src="_static/doctools.js?v=9bcbadda"></script>
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="_static/js/theme.js"></script>
@@ -350,6 +350,18 @@
 </li>
       <li><a href="models_api.html#flame_hub.models.Log.channel">channel (flame_hub.models.Log attribute)</a>
 </li>
+      <li><a href="models_api.html#flame_hub.models.NodeComponent.checks_successful">checks_successful (flame_hub.models.NodeComponent attribute)</a>
+
+      <ul>
+        <li><a href="models_api.html#flame_hub.models.NodeComponentReport.checks_successful">(flame_hub.models.NodeComponentReport attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="models_api.html#flame_hub.models.NodeComponent.checks_total">checks_total (flame_hub.models.NodeComponent attribute)</a>
+
+      <ul>
+        <li><a href="models_api.html#flame_hub.models.NodeComponentReport.checks_total">(flame_hub.models.NodeComponentReport attribute)</a>
+</li>
+      </ul></li>
       <li><a href="models_api.html#flame_hub.models.Client">Client (class in flame_hub.models)</a>
 </li>
       <li><a href="types_api.html#flame_hub._base_client.ClientKwargs.client">client (flame_hub._base_client.ClientKwargs attribute)</a>
@@ -390,6 +402,8 @@
         <li><a href="models_api.html#flame_hub.models.UpdateAnalysisNode.comment">(flame_hub.models.UpdateAnalysisNode attribute)</a>
 </li>
       </ul></li>
+      <li><a href="models_api.html#flame_hub.models.NodeComponentsReport.components">components (flame_hub.models.NodeComponentsReport attribute)</a>
+</li>
       <li><a href="models_api.html#flame_hub.models.ConfigBaseModel">ConfigBaseModel (class in flame_hub.models)</a>
 </li>
       <li><a href="models_api.html#flame_hub.models.Analysis.configuration_entrypoint_valid">configuration_entrypoint_valid (flame_hub.models.Analysis attribute)</a>
@@ -436,12 +450,12 @@
 </li>
       <li><a href="clients_api.html#flame_hub.CoreClient.create_project_node">create_project_node() (flame_hub.CoreClient method)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="clients_api.html#flame_hub.AuthClient.create_realm">create_realm() (flame_hub.AuthClient method)</a>
 </li>
       <li><a href="clients_api.html#flame_hub.CoreClient.create_registry">create_registry() (flame_hub.CoreClient method)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="clients_api.html#flame_hub.CoreClient.create_registry_project">create_registry_project() (flame_hub.CoreClient method)</a>
 </li>
       <li><a href="clients_api.html#flame_hub.AuthClient.create_role">create_role() (flame_hub.AuthClient method)</a>
@@ -488,6 +502,8 @@
         <li><a href="models_api.html#flame_hub.models.MasterImageGroup.created_at">(flame_hub.models.MasterImageGroup attribute)</a>
 </li>
         <li><a href="models_api.html#flame_hub.models.Node.created_at">(flame_hub.models.Node attribute)</a>
+</li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponent.created_at">(flame_hub.models.NodeComponent attribute)</a>
 </li>
         <li><a href="models_api.html#flame_hub.models.Permission.created_at">(flame_hub.models.Permission attribute)</a>
 </li>
@@ -766,12 +782,14 @@
 </li>
       <li><a href="clients_api.html#flame_hub.CoreClient.find_master_images">find_master_images() (flame_hub.CoreClient method)</a>
 </li>
-      <li><a href="clients_api.html#flame_hub.CoreClient.find_nodes">find_nodes() (flame_hub.CoreClient method)</a>
+      <li><a href="clients_api.html#flame_hub.CoreClient.find_node_components">find_node_components() (flame_hub.CoreClient method)</a>
 </li>
-      <li><a href="clients_api.html#flame_hub.AuthClient.find_permissions">find_permissions() (flame_hub.AuthClient method)</a>
+      <li><a href="clients_api.html#flame_hub.CoreClient.find_nodes">find_nodes() (flame_hub.CoreClient method)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="clients_api.html#flame_hub.AuthClient.find_permissions">find_permissions() (flame_hub.AuthClient method)</a>
+</li>
       <li><a href="clients_api.html#flame_hub.CoreClient.find_project_nodes">find_project_nodes() (flame_hub.CoreClient method)</a>
 </li>
       <li><a href="clients_api.html#flame_hub.CoreClient.find_projects">find_projects() (flame_hub.CoreClient method)</a>
@@ -875,14 +893,16 @@
 </li>
       <li><a href="clients_api.html#flame_hub.CoreClient.get_node_client_credentials">get_node_client_credentials() (flame_hub.CoreClient method)</a>
 </li>
+      <li><a href="clients_api.html#flame_hub.CoreClient.get_node_components">get_node_components() (flame_hub.CoreClient method)</a>
+</li>
       <li><a href="clients_api.html#flame_hub.CoreClient.get_node_registry_credentials">get_node_registry_credentials() (flame_hub.CoreClient method)</a>
 </li>
       <li><a href="clients_api.html#flame_hub.CoreClient.get_nodes">get_nodes() (flame_hub.CoreClient method)</a>
 </li>
-      <li><a href="clients_api.html#flame_hub.AuthClient.get_permission">get_permission() (flame_hub.AuthClient method)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="clients_api.html#flame_hub.AuthClient.get_permission">get_permission() (flame_hub.AuthClient method)</a>
+</li>
       <li><a href="clients_api.html#flame_hub.AuthClient.get_permissions">get_permissions() (flame_hub.AuthClient method)</a>
 </li>
       <li><a href="clients_api.html#flame_hub.CoreClient.get_project">get_project() (flame_hub.CoreClient method)</a>
@@ -996,6 +1016,8 @@
 </li>
         <li><a href="models_api.html#flame_hub.models.Node.id">(flame_hub.models.Node attribute)</a>
 </li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponent.id">(flame_hub.models.NodeComponent attribute)</a>
+</li>
         <li><a href="models_api.html#flame_hub.models.Permission.id">(flame_hub.models.Permission attribute)</a>
 </li>
         <li><a href="models_api.html#flame_hub.models.Project.id">(flame_hub.models.Project attribute)</a>
@@ -1061,6 +1083,12 @@
         <li><a href="models_api.html#flame_hub.models.UpdateUser.last_name">(flame_hub.models.UpdateUser attribute)</a>
 </li>
       </ul></li>
+      <li><a href="models_api.html#flame_hub.models.NodeComponent.latency">latency (flame_hub.models.NodeComponent attribute)</a>
+
+      <ul>
+        <li><a href="models_api.html#flame_hub.models.NodeComponentReport.latency">(flame_hub.models.NodeComponentReport attribute)</a>
+</li>
+      </ul></li>
       <li><a href="types_api.html#flame_hub.types.FilterOperator.le">le (flame_hub.types.FilterOperator attribute)</a>
 </li>
       <li><a href="models_api.html#flame_hub.models.CreateAnalysisNodeLog.level">level (flame_hub.models.CreateAnalysisNodeLog attribute)</a>
@@ -1069,10 +1097,10 @@
         <li><a href="models_api.html#flame_hub.models.Log.level">(flame_hub.models.Log attribute)</a>
 </li>
       </ul></li>
-      <li><a href="models_api.html#flame_hub.models.StorageCapabilityTokenRequest.lifetime">lifetime (flame_hub.models.StorageCapabilityTokenRequest attribute)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="models_api.html#flame_hub.models.StorageCapabilityTokenRequest.lifetime">lifetime (flame_hub.models.StorageCapabilityTokenRequest attribute)</a>
+</li>
       <li><a href="types_api.html#flame_hub.types.FilterOperator.like">like (flame_hub.types.FilterOperator attribute)</a>
 </li>
       <li><a href="models_api.html#flame_hub.models.ResourceListMeta.limit">limit (flame_hub.models.ResourceListMeta attribute)</a>
@@ -1123,6 +1151,10 @@
         <li><a href="models_api.html#flame_hub.models.CreateAnalysisNodeLog.message">(flame_hub.models.CreateAnalysisNodeLog attribute)</a>
 </li>
         <li><a href="models_api.html#flame_hub.models.Log.message">(flame_hub.models.Log attribute)</a>
+</li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponent.message">(flame_hub.models.NodeComponent attribute)</a>
+</li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponentReport.message">(flame_hub.models.NodeComponentReport attribute)</a>
 </li>
       </ul></li>
       <li><a href="models_api.html#flame_hub.models.ResourceList.meta">meta (flame_hub.models.ResourceList attribute)</a>
@@ -1209,6 +1241,12 @@
         <li><a href="models_api.html#flame_hub.models.MasterImageGroup.model_config">(flame_hub.models.MasterImageGroup attribute)</a>
 </li>
         <li><a href="models_api.html#flame_hub.models.Node.model_config">(flame_hub.models.Node attribute)</a>
+</li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponent.model_config">(flame_hub.models.NodeComponent attribute)</a>
+</li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponentReport.model_config">(flame_hub.models.NodeComponentReport attribute)</a>
+</li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponentsReport.model_config">(flame_hub.models.NodeComponentsReport attribute)</a>
 </li>
         <li><a href="models_api.html#flame_hub.models.NodeRegistryCredentials.model_config">(flame_hub.models.NodeRegistryCredentials attribute)</a>
 </li>
@@ -1333,6 +1371,10 @@
 </li>
         <li><a href="models_api.html#flame_hub.models.MasterImageGroup.name">(flame_hub.models.MasterImageGroup attribute)</a>
 </li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponent.name">(flame_hub.models.NodeComponent attribute)</a>
+</li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponentReport.name">(flame_hub.models.NodeComponentReport attribute)</a>
+</li>
         <li><a href="models_api.html#flame_hub.models.UpdateAnalysis.name">(flame_hub.models.UpdateAnalysis attribute)</a>
 </li>
         <li><a href="models_api.html#flame_hub.models.UpdateClient.name">(flame_hub.models.UpdateClient attribute)</a>
@@ -1371,6 +1413,8 @@
       <li><a href="models_api.html#flame_hub.models.AnalysisNode.node">node (flame_hub.models.AnalysisNode attribute)</a>
 
       <ul>
+        <li><a href="models_api.html#flame_hub.models.NodeComponent.node">(flame_hub.models.NodeComponent attribute)</a>
+</li>
         <li><a href="models_api.html#flame_hub.models.ProjectNode.node">(flame_hub.models.ProjectNode attribute)</a>
 </li>
       </ul></li>
@@ -1381,6 +1425,8 @@
 </li>
         <li><a href="models_api.html#flame_hub.models.CreateProjectNode.node_id">(flame_hub.models.CreateProjectNode attribute)</a>
 </li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponent.node_id">(flame_hub.models.NodeComponent attribute)</a>
+</li>
       </ul></li>
       <li><a href="models_api.html#flame_hub.models.AnalysisNode.node_realm_id">node_realm_id (flame_hub.models.AnalysisNode attribute)</a>
 
@@ -1388,6 +1434,16 @@
         <li><a href="models_api.html#flame_hub.models.ProjectNode.node_realm_id">(flame_hub.models.ProjectNode attribute)</a>
 </li>
       </ul></li>
+      <li><a href="models_api.html#flame_hub.models.NodeComponent">NodeComponent (class in flame_hub.models)</a>
+</li>
+      <li><a href="types_api.html#flame_hub.types.NodeComponentName">NodeComponentName (in module flame_hub.types)</a>
+</li>
+      <li><a href="models_api.html#flame_hub.models.NodeComponentReport">NodeComponentReport (class in flame_hub.models)</a>
+</li>
+      <li><a href="models_api.html#flame_hub.models.NodeComponentsReport">NodeComponentsReport (class in flame_hub.models)</a>
+</li>
+      <li><a href="types_api.html#flame_hub.types.NodeComponentStatus">NodeComponentStatus (in module flame_hub.types)</a>
+</li>
       <li><a href="models_api.html#flame_hub.models.NodeRegistryCredentials">NodeRegistryCredentials (class in flame_hub.models)</a>
 </li>
       <li><a href="models_api.html#flame_hub.models.Analysis.nodes">nodes (flame_hub.models.Analysis attribute)</a>
@@ -1602,8 +1658,6 @@
         <li><a href="models_api.html#flame_hub.models.RegistryProject.registry">(flame_hub.models.RegistryProject attribute)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="models_api.html#flame_hub.models.CreateAnalysis.registry_id">registry_id (flame_hub.models.CreateAnalysis attribute)</a>
 
       <ul>
@@ -1616,6 +1670,8 @@
         <li><a href="models_api.html#flame_hub.models.UpdateRegistryProject.registry_id">(flame_hub.models.UpdateRegistryProject attribute)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="models_api.html#flame_hub.models.Node.registry_project">registry_project (flame_hub.models.Node attribute)</a>
 </li>
       <li><a href="models_api.html#flame_hub.models.Node.registry_project_id">registry_project_id (flame_hub.models.Node attribute)</a>
@@ -1625,6 +1681,12 @@
       <li><a href="models_api.html#flame_hub.models.RegistryProject">RegistryProject (class in flame_hub.models)</a>
 </li>
       <li><a href="types_api.html#flame_hub.types.RegistryProjectType">RegistryProjectType (in module flame_hub.types)</a>
+</li>
+      <li><a href="clients_api.html#flame_hub.CoreClient.report_node_component_status">report_node_component_status() (flame_hub.CoreClient method)</a>
+</li>
+      <li><a href="clients_api.html#flame_hub.CoreClient.report_node_status">report_node_status() (flame_hub.CoreClient method)</a>
+</li>
+      <li><a href="models_api.html#flame_hub.models.NodeComponent.reported_at">reported_at (flame_hub.models.NodeComponent attribute)</a>
 </li>
       <li><a href="models_api.html#flame_hub.models.StorageCapability.resource_id">resource_id (flame_hub.models.StorageCapability attribute)</a>
 </li>
@@ -1718,10 +1780,10 @@
 </li>
       <li><a href="models_api.html#flame_hub.models.SingleResourceMeta">SingleResourceMeta (class in flame_hub.models)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="models_api.html#flame_hub.models.BucketFile.size">size (flame_hub.models.BucketFile attribute)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="types_api.html#flame_hub.types.FindAllKwargs.sort">sort (flame_hub.types.FindAllKwargs attribute)</a>
 </li>
       <li><a href="types_api.html#flame_hub.types.SortParams">SortParams (class in flame_hub.types)</a>
@@ -1729,7 +1791,13 @@
       <li><a href="authentication_api.html#flame_hub.auth.StaticAuth">StaticAuth (class in flame_hub.auth)</a>
 </li>
       <li><a href="models_api.html#flame_hub.models.CreateAnalysisNodeLog.status">status (flame_hub.models.CreateAnalysisNodeLog attribute)</a>
+
+      <ul>
+        <li><a href="models_api.html#flame_hub.models.NodeComponent.status">(flame_hub.models.NodeComponent attribute)</a>
 </li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponentReport.status">(flame_hub.models.NodeComponentReport attribute)</a>
+</li>
+      </ul></li>
       <li><a href="exceptions_api.html#flame_hub._exceptions.ErrorResponse.status_code">status_code (flame_hub._exceptions.ErrorResponse attribute)</a>
 </li>
       <li><a href="models_api.html#flame_hub.models.StorageBaseModel">StorageBaseModel (class in flame_hub.models)</a>
@@ -1861,6 +1929,8 @@
 </li>
         <li><a href="models_api.html#flame_hub.models.Node.updated_at">(flame_hub.models.Node attribute)</a>
 </li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponent.updated_at">(flame_hub.models.NodeComponent attribute)</a>
+</li>
         <li><a href="models_api.html#flame_hub.models.Permission.updated_at">(flame_hub.models.Permission attribute)</a>
 </li>
         <li><a href="models_api.html#flame_hub.models.Project.updated_at">(flame_hub.models.Project attribute)</a>
@@ -1906,6 +1976,12 @@
 </li>
       <li><a href="types_api.html#flame_hub.types.UploadFile">UploadFile (class in flame_hub.types)</a>
 </li>
+      <li><a href="models_api.html#flame_hub.models.NodeComponent.uptime">uptime (flame_hub.models.NodeComponent attribute)</a>
+
+      <ul>
+        <li><a href="models_api.html#flame_hub.models.NodeComponentReport.uptime">(flame_hub.models.NodeComponentReport attribute)</a>
+</li>
+      </ul></li>
       <li><a href="models_api.html#flame_hub.models.User">User (class in flame_hub.models)</a>
 </li>
       <li><a href="models_api.html#flame_hub.models.UserPermission.user">user (flame_hub.models.UserPermission attribute)</a>
@@ -1956,6 +2032,16 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="types_api.html#flame_hub.types.MasterImageCommandArgument.value">value (flame_hub.types.MasterImageCommandArgument attribute)</a>
 </li>
+      <li><a href="models_api.html#flame_hub.models.Node.version">version (flame_hub.models.Node attribute)</a>
+
+      <ul>
+        <li><a href="models_api.html#flame_hub.models.NodeComponent.version">(flame_hub.models.NodeComponent attribute)</a>
+</li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponentReport.version">(flame_hub.models.NodeComponentReport attribute)</a>
+</li>
+        <li><a href="models_api.html#flame_hub.models.NodeComponentsReport.version">(flame_hub.models.NodeComponentsReport attribute)</a>
+</li>
+      </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="models_api.html#flame_hub.models.MasterImage.virtual_path">virtual_path (flame_hub.models.MasterImage attribute)</a>

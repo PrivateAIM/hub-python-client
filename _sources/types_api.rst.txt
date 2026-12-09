@@ -17,6 +17,10 @@ Types
 
 .. autoclass:: flame_hub.types.NodeType
 
+.. autoclass:: flame_hub.types.NodeComponentStatus
+
+.. autoclass:: flame_hub.types.NodeComponentName
+
 .. autoclass:: flame_hub.types.RegistryProjectType
 
 .. autoclass:: flame_hub.types.ProjectNodeApprovalStatus
