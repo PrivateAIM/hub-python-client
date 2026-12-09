@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from flame_hub import __version__
 
 
-load_dotenv("../.env.test")
+load_dotenv("../.env.example")
 
 # Configuration file for the Sphinx documentation builder.
 #
