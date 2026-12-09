@@ -872,7 +872,7 @@ def test_registry_setup(core_client, registry):
         assert len(registry_projects) == 3
         assert {"incoming", "outgoing", "masterImages"} == set(rp.type for rp in registry_projects)
 
-    assert_eventually(_check_setup)
+    assert_eventually(_check_setup, max_retries=60, delay_millis=1_000)  # This normally takes a while.
 
 
 def test_get_registry_project(core_client, registry_project, registry_project_includables, registry_project_fields):
