@@ -52,7 +52,6 @@ markers = [
     "integration: mark a test as an integration test."
 ]
 env_files = [
-    ".env",
     ".env.test"
 ]
 filterwarnings = [
