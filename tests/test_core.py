@@ -22,6 +22,8 @@ from flame_hub.models import (
     AnalysisBucketFile,
     StorageCapabilityTokenRequest,
     StorageCapability,
+    NodeComponent,
+    NodeComponentReport,
 )
 from tests.helpers import next_random_string, next_uuid, assert_eventually, next_random_number
 
@@ -86,6 +88,16 @@ def node_client_auth(core_client, auth_base_url, node):
 @pytest.fixture(scope="session")
 def node_includables():
     return get_includable_names(Node)
+
+
+@pytest.fixture()
+def node_component(core_client, node, node_client_auth):
+    return core_client.report_node_component_status(node, "storage", "ok", auth=node_client_auth)
+
+
+@pytest.fixture(scope="session")
+def node_component_includables():
+    return get_includable_names(NodeComponent)
 
 
 @pytest.fixture()
@@ -362,6 +374,74 @@ def test_update_node_client_credentials(core_client, node):
     assert new_credentials.name == new_name
     assert new_credentials.display_name == new_display_name
     assert new_credentials.secret == new_secret
+
+
+def test_report_node_status(core_client, node, node_client_auth):
+    version = "1.2.3"
+    components = core_client.report_node_status(
+        node,
+        [
+            NodeComponentReport(name="storage", status="ok", latency=1.5, checks_total=4, checks_successful=3),
+            NodeComponentReport(name="messenger", status="error", message="connection refused"),
+        ],
+        version=version,
+        auth=node_client_auth,
+    )
+
+    assert {c.name: c.status for c in components} == {"storage": "ok", "messenger": "error"}
+    assert all(c.node_id == node.id for c in components)
+
+    node_get = core_client.get_node(node.id)
+    assert node_get.version == version
+    assert node_get.online is True
+
+    # A snapshot replaces the component set.
+    components = core_client.report_node_status(
+        node, [NodeComponentReport(name="storage", status="disabled")], auth=node_client_auth
+    )
+
+    assert [(c.name, c.status) for c in components] == [("storage", "disabled")]
+    assert [c.name for c in core_client.find_node_components(filter={"node_id": node.id})] == ["storage"]
+
+
+def test_report_node_component_status(core_client, node, node_client_auth, node_component):
+    component = core_client.report_node_component_status(
+        node,
+        node_component.name,
+        "error",
+        message="disk full",
+        uptime=60,
+        auth=node_client_auth,
+    )
+
+    assert component.id == node_component.id
+    assert component.status == "error"
+    assert component.message == "disk full"
+    assert component.uptime == 60
+    assert component.reported_at >= node_component.reported_at
+
+
+def test_report_node_status_requires_node_client(core_client, node):
+    with pytest.raises(HubAPIError) as e:
+        core_client.report_node_component_status(node, "storage", "ok")
+
+    assert e.value.error_response.status_code == 403
+
+
+def test_get_node_components(core_client, node_component, node_component_includables):
+    components_get = core_client.get_node_components(include=node_component_includables)
+
+    assert len(components_get) > 0
+    assert all(includable in c.model_fields_set for c in components_get for includable in node_component_includables)
+
+
+def test_find_node_components(core_client, node_component, node_component_includables):
+    components_find = core_client.find_node_components(
+        filter={"node_id": node_component.node_id}, include=node_component_includables
+    )
+
+    assert [c.id for c in components_find] == [node_component.id]
+    assert all(includable in c.model_fields_set for c in components_find for includable in node_component_includables)
 
 
 def test_get_master_image(core_client, master_image):
