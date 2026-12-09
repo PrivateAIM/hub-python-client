@@ -30,7 +30,6 @@ dev = [
     "pytest-dotenv (>=0.5.2,<0.6.0)",
     "ruff (>=0.15.0,<0.16.0)",
     "pre-commit (>=4.6.1,<5.0.0)",
-    "testcontainers[minio,mysql,rabbitmq,redis,vault] (>=4.15.0,<5.0.0)",
     "readme-coverage-badger (>=1.1.0,<2.0.0)"
 ]
 docs = [
@@ -53,7 +52,6 @@ markers = [
     "integration: mark a test as an integration test."
 ]
 env_files = [
-    ".env",
     ".env.test"
 ]
 filterwarnings = [

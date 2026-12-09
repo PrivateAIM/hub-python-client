@@ -47,7 +47,7 @@ def test_client_auth(auth_client, auth_base_url, master_realm):
     auth_client.delete_client(client_resource)
 
 
-def test_client_auth_raise_error(nginx, auth_base_url):
+def test_client_auth_raise_error(auth_base_url):
     # Use random client_id and client_secret.
     client_auth = ClientAuth(client_id=next_random_string(), client_secret=next_random_string(), base_url=auth_base_url)
     client = httpx.Client(auth=client_auth)
@@ -60,7 +60,7 @@ def test_client_auth_raise_error(nginx, auth_base_url):
     assert e.value.error_response.status_code == httpx.codes.UNAUTHORIZED.value
 
 
-def test_password_auth_raise_error(nginx, auth_base_url):
+def test_password_auth_raise_error(auth_base_url):
     # use random username and password
     pw_auth = PasswordAuth(next_random_string(), next_random_string(), auth_base_url)
     client = httpx.Client(auth=pw_auth)
