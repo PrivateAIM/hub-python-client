@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.2.0](https://github.com/PrivateAIM/hub-python-client/compare/v2.1.0...v2.2.0) (2026-12-09)
+
+
+### Features
+
+* status report ([#155](https://github.com/PrivateAIM/hub-python-client/issues/155)) ([a1c9436](https://github.com/PrivateAIM/hub-python-client/commit/a1c9436cb256da0afa64eee67da6f90b5a4f10c0))
+
+
+### Documentation
+
+* add a small readme on how to use sphinx ([ab94526](https://github.com/PrivateAIM/hub-python-client/commit/ab945267c640dfcdeb4fc7aaa4c649fd785ad55b))
+* **fix:** read the tested Hub version from `.env.example` ([5ad8668](https://github.com/PrivateAIM/hub-python-client/commit/5ad8668df1a76a3dafee3d3e1fef8812cb5d0f10))
+
 ## [2.1.0](https://github.com/PrivateAIM/hub-python-client/compare/v2.0.0...v2.1.0) (2026-11-24)
 
 
